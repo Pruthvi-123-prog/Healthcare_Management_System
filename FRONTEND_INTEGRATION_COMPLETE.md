@@ -297,6 +297,37 @@ CLOUDINARY_API_SECRET=your_api_secret
 4. Implement audit logging
 5. Add two-factor authentication
 
+## DeepSeek (Puter) Integration Note
+
+If you are using Puter/DeepSeek, note that calls should be made from the frontend browser session so the user's Puter token is used and the call is billed to the user. The backend no longer needs to hold a `PUTER_AUTH_TOKEN` for client-driven Puter calls. To enforce this configuration and avoid server-side usage, set the following environment variable in `backend/.env`:
+
+```
+DISABLE_SERVER_PUTER=true
+```
+
+This will make the backend rely on client-provided DeepSeek evidence (when available) and avoid server-side Puter calls that require a server token.
+
+### Quick test (server)
+
+Use the test script to simulate a frontend-supplied DeepSeek payload and validate backend handling:
+
+```powershell
+# Start the backend
+cd backend
+npm start
+
+# Run the test (in a separate shell)
+node scripts/test_client_deepseek_payload.js
+```
+
+You should see a 200 response and the backend should echo or store your DeepSeek evidence in the returned `deepseek` field.
+
+### Brief mode & quick consult
+
+We added a "Brief" toggle to the AI Assistant that will produce a concise output containing only: `disease`, `confidence`, and `recommended doctor` (the specialty). When active, the assistant shows a "Consult a doctor" button next to the result which creates a short report and redirects the user to `/doctors?specialty=...`.
+
+Use the "Brief" toggle to limit content and use the "Consult a doctor" button to quickly save a short report and browse doctors.
+
 ## Troubleshooting
 
 ### Common Issues

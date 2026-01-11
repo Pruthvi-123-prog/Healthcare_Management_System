@@ -78,6 +78,15 @@ This system aims to automate and optimize core healthcare management tasks using
 - Register as a patient, doctor, or admin to explore features.
 - Use the dashboard to manage appointments, records, and access AI-powered tools.
 
+### DeepSeek / Puter integration (frontend-run recommended)
+
+- For DeepSeek (Puter) operations, the recommended pattern is to perform Puter calls from the user's browser session (frontend) so that Puter authenticates with the user's token and billing occurs client-side.
+- The backend can accept DeepSeek evidence when provided by the frontend. This avoids requiring a server-wide `PUTER_AUTH_TOKEN` and simplifies security.
+- To enforce client-only Puter usage, set `DISABLE_SERVER_PUTER=true` in `backend/.env`.
+- If you want server-side Puter calls (e.g., centralized compute or admin-run processes), set `PUTER_AUTH_TOKEN` in the backend environment and remove `DISABLE_SERVER_PUTER`.
+
+When testing locally, sign in via the Puter SDK on the frontend and make a query to the assistant; the browser will call DeepSeek and provide the generated evidence to the backend for storage and analysis.
+
 ## Contributing
 
 Contributions are welcome! Please open issues and submit pull requests for feature additions, bug fixes, or enhancements.

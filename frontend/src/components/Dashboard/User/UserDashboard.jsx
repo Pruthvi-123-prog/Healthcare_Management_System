@@ -2,9 +2,11 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useUser } from '@clerk/clerk-react';
 import { getUserAppointments, updateAppointmentStatus, cancelAppointment, updateAppointment } from '../../../services/appointmentService';
+import { scheduleSession } from '../../../services/sessionService';
 import { getPatientMedicalRecords, getPatientPrescriptions } from '../../../services/medicalRecordService';
 import { getUserHealthMetrics, getLatestHealthMetrics, addHealthMetric } from '../../../services/healthMetricService';
 import { createEmergencyAlert, getPatientAlerts } from '../../../services/emergencyAlertService';
+import { getUserReports } from '../../../services/assistantService';
 import Navbar from '../../Hero-com/Navbar';
 import Footer from '../../Hero-com/Footer';
 import { 
@@ -21,6 +23,7 @@ import {
   FaDownload,
   FaUpload,
   FaSearch,
+  FaVideo,
   FaFilter,
   FaClock,
   FaMapMarkerAlt,
@@ -77,6 +80,24 @@ const UserDashboard = () => {
   useEffect(() => {
     fetchMedicalRecords();
   }, [user, isLoaded]);
+
+  useEffect(() => {
+    const fetchAiReports = async () => {
+      if (!isLoaded || !user || activeTab !== 'ai-reports') return;
+      setIsLoadingAiReports(true);
+      try {
+        const userKey = user?.id || user?.primaryEmailAddress?.emailAddress;
+        const res = await getUserReports(userKey);
+        setAiReports(res || []);
+      } catch (err) {
+        console.error('Error fetching AI reports', err);
+        setAiReports([]);
+      } finally {
+        setIsLoadingAiReports(false);
+      }
+    };
+    fetchAiReports();
+  }, [user, isLoaded, activeTab]);
 
   // Fetch prescriptions
   useEffect(() => {
@@ -512,6 +533,10 @@ const UserDashboard = () => {
   const [prescriptions, setPrescriptions] = useState([]);
   const [isLoadingPrescriptions, setIsLoadingPrescriptions] = useState(false);
 
+  // AI Reports state
+  const [aiReports, setAiReports] = useState([]);
+  const [isLoadingAiReports, setIsLoadingAiReports] = useState(false);
+
   // Health metrics state - now dynamic
   const [healthMetrics, setHealthMetrics] = useState({
     bloodPressure: 'Loading...',
@@ -561,6 +586,7 @@ const UserDashboard = () => {
     { id: 'appointments', label: 'Appointments', icon: FaCalendarAlt },
     { id: 'medical-records', label: 'Medical Records', icon: FaFileMedical },
     { id: 'prescriptions', label: 'Prescriptions', icon: FaPills },
+    { id: 'ai-reports', label: 'AI Reports', icon: FaFileMedical },
     { id: 'health-tracking', label: 'Health Tracking', icon: FaHeartbeat }
   ];
 
@@ -1284,6 +1310,21 @@ const UserDashboard = () => {
                       >
                         <FaTrash />
                       </button>
+                      <button
+                        onClick={async () => {
+                          try {
+                            const sess = await scheduleSession(appointment.id, appointment.appointmentDate + 'T' + (appointment.appointmentTime || '00:00:00'));
+                            window.location.href = `/session/${sess._id}`;
+                          } catch (e) {
+                            console.error('Failed to schedule session', e);
+                            alert('Failed to schedule session');
+                          }
+                        }}
+                        className="action-btn view"
+                        title="Start Session"
+                      >
+                        <FaVideo className="text-green-600" />
+                      </button>
                     </>
                   )}
                 </div>
@@ -1475,6 +1516,47 @@ const UserDashboard = () => {
           ))
         )}
       </div>
+      </div>
+    </div>
+  );
+
+  const renderAIReports = () => (
+    <div className="space-y-6">
+      <div className="flex flex-col md:flex-row gap-4 justify-between items-start md:items-center">
+        <div className="flex gap-4">
+          <select className="filter-select">
+            <option value="all">All</option>
+          </select>
+        </div>
+      </div>
+      <div className="space-y-4">
+        {isLoadingAiReports ? (
+          <div className="dashboard-card p-12 text-center">
+            <div className="inline-block animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mb-4"></div>
+            <p className="text-gray-600">Loading AI reports...</p>
+          </div>
+        ) : aiReports.length === 0 ? (
+          <div className="dashboard-card p-12 text-center text-gray-500">
+            <FaFileMedical className="text-5xl mx-auto mb-4 text-gray-300" />
+            <p className="text-lg mb-2">No AI reports found</p>
+            <p className="text-sm">AI generated analysis and reports will appear here</p>
+          </div>
+        ) : (
+          aiReports.map((r) => (
+            <div key={r._id} className="dashboard-card p-4 rounded-lg border">
+              <div className="flex justify-between">
+                <div>
+                  <h3 className="text-lg font-medium text-gray-800">Primary impression (possible): {r.disease ? `Possible: ${r.disease}` : 'Not provided'}</h3>
+                  <p className="text-sm text-gray-600">Created: {new Date(r.createdAt).toLocaleString()}</p>
+                </div>
+                <div className="flex items-center gap-3">
+                  <a href={r.pdfPath ? `/api/assistant/report/${r._id}/pdf` : '#'} target="_blank" rel="noreferrer" className="btn-secondary">Download PDF</a>
+                </div>
+              </div>
+              <div className="mt-3 text-sm text-gray-700 whitespace-pre-wrap">{r.analysis || ''}</div>
+            </div>
+          ))
+        )}
       </div>
     </div>
   );
@@ -2597,6 +2679,7 @@ const UserDashboard = () => {
           {activeTab === 'overview' && renderOverview()}
           {activeTab === 'appointments' && renderAppointments()}
           {activeTab === 'medical-records' && renderMedicalRecords()}
+          {activeTab === 'ai-reports' && renderAIReports()}
           {activeTab === 'prescriptions' && renderPrescriptions()}
           {activeTab === 'health-tracking' && renderHealthTracking()}
         </div>

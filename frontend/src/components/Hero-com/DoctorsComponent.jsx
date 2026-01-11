@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { motion } from 'framer-motion';
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 import { useUser } from '@clerk/clerk-react';
 import { getAllDoctors } from '../../services/doctorService';
 import { doctors as staticDoctors } from '../../assets/assets_frontend/assets.js';
@@ -16,11 +16,18 @@ const DoctorsComponent = () => {
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
   const navigate = useNavigate();
+  const location = useLocation();
   const { isSignedIn } = useUser();
 
   // Fetch doctors from API
   useEffect(() => {
     fetchDoctors();
+    // read specialty query param
+    try {
+      const params = new URLSearchParams(location.search);
+      const specialty = params.get('specialty') || params.get('category');
+      if (specialty) setSelectedCategory(specialty);
+    } catch (e) {}
   }, []);
 
   const fetchDoctors = async () => {
@@ -119,6 +126,35 @@ const DoctorsComponent = () => {
       return groups;
     }, {});
   }, [doctors]);
+
+  // If user navigated to a specialty but no doctors available, fallback to General physician or All
+  useEffect(() => {
+    if (loading) return;
+    try {
+      const groups = doctors.reduce((g, doctor) => {
+        const s = doctor.specialization || 'General';
+        if (!g[s]) g[s] = [];
+        g[s].push(doctor);
+        return g;
+      }, {});
+      const current = selectedCategory;
+      const hasCurrent = (groups[current] && groups[current].length > 0) || false;
+      if (!hasCurrent && current !== 'All') {
+        // Try General physician fallback (accept 'General' as equivalent)
+        const generalList = groups['General physician'] || groups['General'] || (groups['General Medicine'] || []);
+        if (generalList && generalList.length > 0) {
+          setSelectedCategory('General physician');
+          navigate(`/doctors?specialty=${encodeURIComponent('General physician')}`, { replace: true });
+        } else {
+          // No general doctors either: show All
+          setSelectedCategory('All');
+          navigate('/doctors', { replace: true });
+        }
+      }
+    } catch (e) {
+      console.warn('Fallback check failed', e);
+    }
+  }, [loading, doctors, selectedCategory, navigate]);
 
   // Filter doctors based on selected category and search term - memoized
   const filteredDoctors = useMemo(() => {
